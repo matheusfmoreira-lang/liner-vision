@@ -1,0 +1,14 @@
+[
+  {
+    "id_inspecao": "INS-20260515225649",
+    "timestamp": "2026-05-15T22:56:49",
+    "status": "ATENÇÃO",
+    "percentual": 1.1003301690017602,
+    "regioes": 41,
+    "nota": 8.9,
+    "operador": "admin",
+    "maquina": "Máquina 1",
+    "observacoes": "",
+    "tipo_defeito_previsto": "mancha"
+  }
+]
