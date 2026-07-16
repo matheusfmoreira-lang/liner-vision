@@ -19,6 +19,12 @@ import numpy as np
 import pandas as pd
 import streamlit as st
 
+from src.pdf_utils import (
+    ErroArquivoImagem,
+    carregar_upload_como_imagem,
+    contar_paginas_pdf,
+    eh_pdf,
+)
 from src.processamento_v3 import executar_inspecao_v3
 
 
@@ -588,11 +594,11 @@ def css_login() -> None:
     )
 
 
-def carregar_imagem_upload(upload: Any) -> np.ndarray | None:
+def carregar_imagem_upload(upload: Any, pagina_pdf: int = 1) -> np.ndarray | None:
     if upload is None:
         return None
-    dados = np.frombuffer(upload.getvalue(), dtype=np.uint8)
-    return cv2.imdecode(dados, cv2.IMREAD_COLOR)
+    imagem_rgb = carregar_upload_como_imagem(upload, pagina_pdf=pagina_pdf, dpi_pdf=200)
+    return cv2.cvtColor(np.array(imagem_rgb), cv2.COLOR_RGB2BGR)
 
 
 def bgr_para_rgb(imagem: np.ndarray) -> np.ndarray:
@@ -662,16 +668,45 @@ def secao_cabecalho(parametros: dict[str, Any]) -> None:
             logout()
 
 
-def secao_uploads(parametros: dict[str, Any]) -> tuple[Any, Any, bool]:
+def controle_pdf_upload(upload: Any, titulo: str, chave: str) -> int:
+    if upload is None or not eh_pdf(upload):
+        return 1
+
+    try:
+        total_paginas = contar_paginas_pdf(upload)
+        st.info("PDF detectado. Selecione a página para análise.")
+        pagina = st.number_input(
+            "Página do PDF",
+            min_value=1,
+            max_value=total_paginas,
+            value=1,
+            step=1,
+            key=f"pagina_pdf_{chave}",
+        )
+        imagem_preview = carregar_upload_como_imagem(upload, pagina_pdf=int(pagina), dpi_pdf=140)
+        st.image(
+            imagem_preview,
+            caption=f"{titulo} — página {int(pagina)} do PDF convertida para imagem",
+            use_container_width=True,
+        )
+        return int(pagina)
+    except ErroArquivoImagem as exc:
+        st.error(str(exc))
+        return 1
+
+
+def secao_uploads(parametros: dict[str, Any]) -> tuple[Any, Any, int, int, bool]:
     st.markdown("### Fluxo da inspeção")
     col1, col2, col3 = st.columns(3)
+    pagina_padrao = 1
+    pagina_amostra = 1
 
     with col1:
         st.markdown(
             """
             <div class="lv-step">
                 <h3>Passo 1 — Selecionar amostra padrão</h3>
-                <div class="lv-muted">Imagem aprovada pela qualidade.</div>
+                <div class="lv-muted">Imagem ou PDF aprovado pela qualidade.</div>
             </div>
             """,
             unsafe_allow_html=True,
@@ -680,9 +715,11 @@ def secao_uploads(parametros: dict[str, Any]) -> tuple[Any, Any, bool]:
         with aba_upload:
             upload_padrao = st.file_uploader(
                 "Selecionar amostra padrão",
-                type=["png", "jpg", "jpeg"],
+                type=["png", "jpg", "jpeg", "pdf"],
+                help="Aceita imagem PNG/JPG ou PDF. Em PDF, selecione a página que será convertida para imagem.",
                 key="upload_padrao",
             )
+            pagina_padrao = controle_pdf_upload(upload_padrao, "Amostra padrão", "padrao")
         with aba_camera:
             foto_padrao = st.camera_input("Capturar amostra padrão", key="camera_padrao")
 
@@ -691,7 +728,7 @@ def secao_uploads(parametros: dict[str, Any]) -> tuple[Any, Any, bool]:
             """
             <div class="lv-step">
                 <h3>Passo 2 — Selecionar amostra coletada</h3>
-                <div class="lv-muted">Imagem retirada da produção.</div>
+                <div class="lv-muted">Imagem ou PDF retirado da produção.</div>
             </div>
             """,
             unsafe_allow_html=True,
@@ -700,9 +737,11 @@ def secao_uploads(parametros: dict[str, Any]) -> tuple[Any, Any, bool]:
         with aba_upload:
             upload_amostra = st.file_uploader(
                 "Selecionar amostra coletada",
-                type=["png", "jpg", "jpeg"],
+                type=["png", "jpg", "jpeg", "pdf"],
+                help="Aceita imagem PNG/JPG ou PDF. Em PDF, selecione a página que será convertida para imagem.",
                 key="upload_amostra",
             )
+            pagina_amostra = controle_pdf_upload(upload_amostra, "Amostra da máquina", "amostra")
         with aba_camera:
             foto_amostra = st.camera_input("Capturar amostra coletada", key="camera_amostra")
 
@@ -722,7 +761,7 @@ def secao_uploads(parametros: dict[str, Any]) -> tuple[Any, Any, bool]:
 
     amostra_padrao = foto_padrao if foto_padrao is not None else upload_padrao
     amostra_coletada = foto_amostra if foto_amostra is not None else upload_amostra
-    return amostra_padrao, amostra_coletada, executar
+    return amostra_padrao, amostra_coletada, pagina_padrao, pagina_amostra, executar
 
 
 def classe_status(status: str) -> str:
@@ -890,11 +929,15 @@ def tela_principal() -> None:
     parametros = painel_lateral_parametros()
     secao_cabecalho(parametros)
     st.write("")
-    upload_padrao, upload_amostra, executar = secao_uploads(parametros)
+    upload_padrao, upload_amostra, pagina_padrao, pagina_amostra, executar = secao_uploads(parametros)
 
     if executar:
-        imagem_padrao = carregar_imagem_upload(upload_padrao)
-        imagem_amostra = carregar_imagem_upload(upload_amostra)
+        try:
+            imagem_padrao = carregar_imagem_upload(upload_padrao, pagina_pdf=pagina_padrao)
+            imagem_amostra = carregar_imagem_upload(upload_amostra, pagina_pdf=pagina_amostra)
+        except ErroArquivoImagem as exc:
+            st.error(str(exc))
+            return
 
         if imagem_padrao is None or imagem_amostra is None:
             st.warning("Envie a amostra padrão e a amostra coletada antes de executar a inspeção.")

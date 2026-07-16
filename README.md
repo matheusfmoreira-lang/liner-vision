@@ -5,13 +5,19 @@ O **Liner Vision** apoia a inspeção visual de impressão flexográfica em emba
 ## Fluxo de uso pelo operador
 
 1. Entrar no sistema com credencial autorizada.
-2. Selecionar ou capturar a amostra padrão aprovada.
-3. Selecionar ou capturar a amostra coletada na máquina.
+2. Selecionar ou capturar a amostra padrão aprovada em PNG, JPG ou PDF.
+3. Selecionar ou capturar a amostra coletada na máquina em PNG, JPG ou PDF.
 4. Escolher o perfil de sensibilidade na barra lateral.
 5. Informar linha, turno, OP ou identificação da amostra.
 6. Clicar em **Executar inspeção**.
 7. Avaliar o status: `APROVADO`, `REAVALIAR` ou `POSSÍVEL FALHA`.
 8. Usar a orientação operacional para liberar, repetir foto ou chamar qualidade.
+
+## Upload de PDF
+
+O app aceita arquivos `PNG`, `JPG`, `JPEG` e `PDF` para a amostra padrão e para a amostra coletada. Quando um PDF é enviado, o operador escolhe a página desejada, o sistema renderiza essa página como imagem RGB e somente depois envia a imagem para o pipeline de inspeção.
+
+Use PDF sem senha e com a arte em boa resolução. Se o arquivo tiver várias páginas, selecione apenas a página correspondente à amostra que será analisada.
 
 ## Pipeline V3
 
