@@ -1,9 +1,0 @@
-{
-  "name": "Liner Vision",
-  "short_name": "Liner Vision",
-  "start_url": ".",
-  "display": "standalone",
-  "background_color": "#003B71",
-  "theme_color": "#003B71",
-  "description": "Inspecao visual de impressao flexografica."
-}

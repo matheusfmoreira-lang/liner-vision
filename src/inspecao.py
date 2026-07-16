@@ -1,5 +1,6 @@
 import cv2
 
+from src.processamento_v3 import executar_inspecao_v3
 from src.processamento import (
     aplicar_threshold,
     limpar_ruidos_morfologicos,
@@ -127,43 +128,34 @@ def executar_inspecao(
     limite_aprovacao=LIMITE_APROVACAO_PADRAO,
     limite_atencao=LIMITE_ATENCAO_PADRAO,
 ):
-    """Executa o fluxo completo de inspeção visual flexográfica."""
+    """Executa o fluxo completo de inspeção visual flexográfica.
 
-    (
-        cinza_padrao_suavizada,
-        cinza_maquina_suavizada,
-        amostra_maquina_redimensionada,
-    ) = preparar_amostras(amostra_padrao_aprovada, amostra_maquina)
+    A assinatura antiga foi preservada para manter o uso pelo terminal, mas o
+    processamento agora usa o pipeline V3 multicanal.
+    """
 
-    mapa_diferencas, mascara_inconsistencias = comparar_amostras(
-        cinza_padrao_suavizada,
-        cinza_maquina_suavizada,
-        limiar_diferenca,
+    resultado_v3 = executar_inspecao_v3(
+        amostra_padrao_aprovada,
+        amostra_maquina,
+        perfil_sensibilidade="Rigorosa",
+        configuracoes_avancadas={
+            "limiar_intensidade": limiar_diferenca,
+            "area_minima": area_minima,
+            "limite_aprovacao": limite_aprovacao,
+            "limite_falha": max(limite_atencao, limite_aprovacao),
+        },
     )
 
-    percentual_inconsistencia = calcular_percentual_inconsistencia(
-        mascara_inconsistencias
-    )
-    status_inspecao = classificar_status(
-        percentual_inconsistencia,
-        limite_aprovacao,
-        limite_atencao,
-    )
-
-    resultado_inspecao_visual, quantidade_inconsistencias = (
-        marcar_inconsistencias_com_circulos(
-            amostra_maquina_redimensionada,
-            mascara_inconsistencias,
-            area_minima,
-        )
+    resultado_v3.update(
+        {
+            "amostra_maquina_redimensionada": resultado_v3["amostra_maquina"],
+            "mapa_diferencas": resultado_v3["mapas"].get("diff_gray"),
+            "mascara_inconsistencias": resultado_v3["mascara_final"],
+            "resultado_inspecao_visual": resultado_v3["resultado_marcado"],
+            "percentual_inconsistencia": resultado_v3["percentual"],
+            "quantidade_inconsistencias": resultado_v3["quantidade_regioes"],
+            "status_inspecao": resultado_v3["status"],
+        }
     )
 
-    return {
-        "amostra_maquina_redimensionada": amostra_maquina_redimensionada,
-        "mapa_diferencas": mapa_diferencas,
-        "mascara_inconsistencias": mascara_inconsistencias,
-        "resultado_inspecao_visual": resultado_inspecao_visual,
-        "percentual_inconsistencia": percentual_inconsistencia,
-        "quantidade_inconsistencias": quantidade_inconsistencias,
-        "status_inspecao": status_inspecao,
-    }
+    return resultado_v3

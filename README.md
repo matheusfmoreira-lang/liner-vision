@@ -1,89 +1,112 @@
-# Liner Vision — Inspeção Visual de Impressão Flexográfica
+# Liner Vision - Inspecao Visual de Impressao Flexografica
 
-O **Liner Vision** é um sistema em Python para apoiar a inspeção visual de impressão flexográfica no contexto da **Liner Plásticos**, uma indústria de embalagens plásticas flexíveis.
+O **Liner Vision** apoia a inspeção visual de impressão flexográfica em embalagens flexíveis da Liner Plásticos. O sistema compara uma **amostra padrão aprovada** com uma **amostra coletada na produção**, destaca regiões suspeitas e traduz o resultado para uma decisão operacional simples.
 
-O objetivo do projeto é comparar uma **amostra padrão aprovada** com uma **amostra coletada na máquina impressora flexográfica**, detectar inconsistências visuais, circular automaticamente regiões suspeitas e gerar evidências para apoiar a decisão operacional.
+## Fluxo de uso pelo operador
 
-## Estrutura do projeto
+1. Entrar no sistema com credencial autorizada.
+2. Selecionar ou capturar a amostra padrão aprovada.
+3. Selecionar ou capturar a amostra coletada na máquina.
+4. Escolher o perfil de sensibilidade na barra lateral.
+5. Informar linha, turno, OP ou identificação da amostra.
+6. Clicar em **Executar inspeção**.
+7. Avaliar o status: `APROVADO`, `REAVALIAR` ou `POSSÍVEL FALHA`.
+8. Usar a orientação operacional para liberar, repetir foto ou chamar qualidade.
 
-```text
-liner_vision/
-├── imagens/
-│   ├── amostra_padrao.jpg
-│   └── amostra_maquina.jpg
-├── resultados/
-├── src/
-│   ├── __init__.py
-│   ├── processamento.py
-│   ├── inspecao.py
-│   └── relatorio.py
-├── app.py
-├── main.py
-├── requirements.txt
-└── README.md
-```
+## Pipeline V3
 
-## Funcionamento
+O pipeline V3 foi criado para detectar diferenças pequenas que o fluxo antigo podia apagar. As principais etapas são:
 
-1. O operador seleciona a amostra padrão aprovada.
-2. O operador seleciona a amostra retirada da máquina.
-3. O sistema carrega as imagens com OpenCV.
-4. A amostra da máquina é redimensionada para o mesmo tamanho da amostra padrão.
-5. As duas amostras são convertidas para escala de cinza.
-6. O sistema aplica GaussianBlur para reduzir ruídos.
-7. A diferença absoluta entre as amostras é calculada.
-8. Um threshold destaca inconsistências relevantes.
-9. Uma operação morfológica remove pequenos ruídos.
-10. O sistema detecta contornos, circula regiões suspeitas e numera cada inconsistência.
-11. O percentual de inconsistência visual é calculado.
-12. A inspeção é classificada como `APROVADO`, `ATENÇÃO` ou `POSSÍVEL FALHA DE IMPRESSÃO`.
-13. As evidências e o relatório CSV são salvos na pasta `resultados/`.
+1. validação das imagens;
+2. redimensionamento controlado;
+3. correção leve de iluminação com Gray World e CLAHE;
+4. alinhamento automático por AKAZE/ORB e fallback por ECC;
+5. comparação multicanal em cinza, LAB, HSV, bordas e estrutura local;
+6. detector dedicado para traços finos, escrita, riscos e simulações de código de barras;
+7. fusão ponderada de máscaras;
+8. limpeza morfológica sem remover sinais finos;
+9. classificação das regiões por tipo provável e criticidade;
+10. geração de máscara, mapa de calor, imagem alinhada e resultado marcado;
+11. métricas de captura, iluminação, alinhamento e confiabilidade.
 
-## Arquivos de entrada
+## Perfis de sensibilidade
 
-```text
-imagens/amostra_padrao.jpg
-imagens/amostra_maquina.jpg
-```
+- **Rotina**: uso diário, menor sensibilidade a ruídos.
+- **Rigorosa**: padrão recomendado para qualidade e líderes de impressão.
+- **Muito sensível**: detecta alterações pequenas com maior chance de falso positivo.
+- **Engenharia/Teste**: investigação técnica, validação de defeitos pequenos e calibração.
 
-## Arquivos de saída
+## Qualidade da captura
 
-```text
-resultados/01_mapa_diferencas.jpg
-resultados/02_mascara_inconsistencias.jpg
-resultados/03_inspecao_visual_liner.jpg
-resultados/relatorio_inspecao_liner.csv
-```
+O resultado depende muito da foto. Para reduzir falso alarme e perda de detecção:
 
-## Classificação
+- use suporte fixo para câmera;
+- mantenha distância fixa;
+- use iluminação branca difusa;
+- evite reflexo no filme;
+- mantenha fundo fosco;
+- use gabarito físico para posicionar a amostra;
+- trave foco e exposição quando possível;
+- evite zoom digital;
+- limpe a lente antes da captura.
 
-- `APROVADO`: inconsistência visual até 1%.
-- `ATENÇÃO`: inconsistência visual acima de 1% e até 2%.
-- `POSSÍVEL FALHA DE IMPRESSÃO`: inconsistência visual acima de 2%.
+Quando a qualidade aparecer como `REFAZER FOTO`, o sistema ainda permite processar, mas a confiabilidade cai.
 
-## Execução pelo terminal
+## Resultado operacional
 
-```powershell
-.\.venv\Scripts\python.exe main.py
-```
+- **APROVADO**: poucas diferenças, baixa criticidade e foto confiável.
+- **REAVALIAR**: diferenças pequenas, alinhamento parcial, iluminação ruim ou incerteza.
+- **POSSÍVEL FALHA**: traço fino relevante, objeto adicionado/removido, deslocamento perceptível, alteração estrutural grande ou múltiplas regiões críticas.
 
-## Execução da interface
+## Histórico e exportação
+
+O app mantém histórico apenas na sessão do Streamlit, com data/hora, usuário, linha, turno, perfil, status, percentual de diferença, regiões, qualidade da captura, alinhamento e observações. O operador pode baixar um CSV da sessão.
+
+Imagens industriais reais, histórico local, resultados e credenciais não devem ser versionados no Git.
+
+## Execução local
 
 ```powershell
-.\.venv\Scripts\streamlit.exe run app.py
+.\.venv\Scripts\python.exe -m streamlit run app.py
+```
+
+Se não houver ambiente virtual:
+
+```powershell
+python -m streamlit run app.py
+```
+
+## Avaliação sintética
+
+O script abaixo gera casos sintéticos e salva uma tabela em `resultados/avaliacao_pipeline_v3.csv`.
+
+```powershell
+python scripts\avaliar_pipeline_v3.py
+```
+
+## Testes
+
+```powershell
+.\.venv\Scripts\python.exe -m pytest -q
+```
+
+ou:
+
+```powershell
+python -m pytest -q
 ```
 
 ## Limitações
 
-- O sistema compara imagens já capturadas; ele não controla iluminação, foco, câmera ou posicionamento da amostra.
-- Variações de escala, rotação, perspectiva e brilho podem influenciar o percentual de inconsistência.
-- O resultado deve apoiar a decisão do operador, não substituir uma análise técnica de qualidade.
-- Os limiares podem precisar de calibração conforme arte, substrato, tinta, clichê, velocidade e condição da impressora.
+- O sistema apoia a decisão, mas não substitui a análise da qualidade.
+- Variação forte de perspectiva, foco ruim, reflexo ou baixa resolução podem reduzir a confiabilidade.
+- Filmes muito brilhantes exigem melhor controle de iluminação.
+- Produtos diferentes podem precisar de calibração de sensibilidade.
+- A classificação do tipo provável é heurística e deve ser validada com casos reais da fábrica.
 
 ## Próximos passos
 
-- Adicionar alinhamento automático entre amostras antes da comparação.
-- Registrar usuário, máquina, ordem de produção e produto no relatório CSV.
-- Criar histórico visual por lote.
-- Incluir calibração por tipo de embalagem e criticidade do cliente.
-- Avaliar técnicas adicionais, como SSIM, correção de perspectiva e segmentação por cor.
+- Capturar dataset real rotulado com autorização da empresa.
+- Definir gabarito físico com marcadores/fiduciais.
+- Calibrar perfis por arte, substrato e criticidade do cliente.
+- Avaliar YOLO ou outro detector treinado quando houver dataset rotulado suficiente.

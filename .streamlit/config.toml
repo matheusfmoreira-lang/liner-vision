@@ -1,0 +1,23 @@
+[server]
+headless = true
+maxUploadSize = 20
+
+[theme]
+base = "dark"
+primaryColor = "#00AEEF"
+backgroundColor = "#061B2E"
+secondaryBackgroundColor = "#0B3558"
+textColor = "#F8FAFC"
+font = "sans serif"
+baseRadius = "0.75rem"
+buttonRadius = "0.65rem"
+showWidgetBorder = true
+borderColor = "#1E5A82"
+
+[theme.sidebar]
+primaryColor = "#00AEEF"
+backgroundColor = "#063B66"
+secondaryBackgroundColor = "#0A4A7A"
+textColor = "#FFFFFF"
+borderColor = "#1E5A82"
+showWidgetBorder = true
